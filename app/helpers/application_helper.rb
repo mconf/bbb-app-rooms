@@ -194,26 +194,31 @@ module ApplicationHelper
     "recording_deleted_#{record_id}"
   end
 
-  # When the recording expires, as the API gave it. Nil while no retention policy
-  # applies to it, which is what the server answers with today
-  def recording_expiration(recording)
+  # The day the recording expires. Nil while no retention policy applies to it, which is
+  # what the server answers with today.
+  #
+  # The API sends a day, not an instant: the epoch of its midnight in UTC. Read in any
+  # zone behind UTC that instant falls on the day before, so the day is taken in UTC and
+  # kept as a date -- it is the same day for everyone, wherever they are reading from
+  def recording_expiration_date(recording)
     return nil if recording.blank?
 
-    timestamp_to_time(recording[:expirationDate])
+    timestamp_to_time(recording[:expirationDate])&.utc&.to_date
   end
 
+  # The recording is still there on the day it expires: it goes on the day after
   def recording_expired?(recording)
-    expiration = recording_expiration(recording)
+    expiration = recording_expiration_date(recording)
 
-    expiration.present? && expiration.past?
+    expiration.present? && expiration < Time.zone.today
   end
 
   # Only while the recording is still there: one that already expired is not about to
   def recording_expiring_soon?(recording)
-    expiration = recording_expiration(recording)
+    expiration = recording_expiration_date(recording)
 
-    expiration.present? && !expiration.past? &&
-      expiration <= 7.days.from_now
+    expiration.present? && expiration >= Time.zone.today &&
+      expiration <= 7.days.from_now.to_date
   end
 
   # The playback of a recording that can be downloaded as a file, when the API gave any

@@ -75,18 +75,22 @@ RSpec.describe ApplicationHelper, type: :helper do
     # The window the helper warns in, the same one the Portal uses
     let(:warning) { 7.days }
 
-    # The API gives the expiration date in seconds, as the epoch of its midnight
-    def recording_expiring_at(time)
-      { recordID: 'abc-123', expirationDate: time.to_i.to_s }
+    # The API gives the expiration as a day: the epoch, in seconds, of its midnight UTC
+    def recording_expiring_on(date)
+      { recordID: 'abc-123', expirationDate: date.to_date.to_time(:utc).to_i.to_s }
     end
 
     describe '#recording_expired?' do
-      it 'is true once the date has passed' do
-        expect(helper.recording_expired?(recording_expiring_at(1.minute.ago))).to be true
+      it 'is true once the day has passed' do
+        expect(helper.recording_expired?(recording_expiring_on(1.day.ago))).to be true
       end
 
-      it 'is false while the date is ahead' do
-        expect(helper.recording_expired?(recording_expiring_at(1.minute.from_now))).to be false
+      it 'is false on the day itself: the recording goes on the day after' do
+        expect(helper.recording_expired?(recording_expiring_on(Time.zone.today))).to be false
+      end
+
+      it 'is false while the day is ahead' do
+        expect(helper.recording_expired?(recording_expiring_on(1.day.from_now))).to be false
       end
 
       it 'is false without a date, which is what a server with no retention answers' do
@@ -101,19 +105,23 @@ RSpec.describe ApplicationHelper, type: :helper do
 
     describe '#recording_expiring_soon?' do
       it 'warns inside the window' do
-        expect(helper.recording_expiring_soon?(recording_expiring_at(1.day.from_now))).to be true
+        expect(helper.recording_expiring_soon?(recording_expiring_on(1.day.from_now))).to be true
       end
 
-      it 'warns at the edge of the window' do
-        expect(helper.recording_expiring_soon?(recording_expiring_at(warning.from_now - 1.minute))).to be true
+      it 'warns on the last day of the window' do
+        expect(helper.recording_expiring_soon?(recording_expiring_on(warning.from_now))).to be true
       end
 
-      it 'says nothing while the date is further away' do
-        expect(helper.recording_expiring_soon?(recording_expiring_at(warning.from_now + 1.day))).to be false
+      it 'warns on the day of the expiration itself' do
+        expect(helper.recording_expiring_soon?(recording_expiring_on(Time.zone.today))).to be true
+      end
+
+      it 'says nothing while the day is further away' do
+        expect(helper.recording_expiring_soon?(recording_expiring_on(warning.from_now + 1.day))).to be false
       end
 
       it 'says nothing about a recording that already expired: it is no longer about to' do
-        expect(helper.recording_expiring_soon?(recording_expiring_at(1.minute.ago))).to be false
+        expect(helper.recording_expiring_soon?(recording_expiring_on(1.day.ago))).to be false
       end
 
       it 'says nothing without a date' do
@@ -121,12 +129,22 @@ RSpec.describe ApplicationHelper, type: :helper do
       end
     end
 
-    describe '#recording_expiration' do
-      it 'reads a timestamp in milliseconds too' do
-        time = 1.day.from_now
+    describe '#recording_expiration_date' do
+      # The epoch the API sends is the midnight of the day in UTC, so reading it in a
+      # zone behind UTC used to land on the day before
+      it 'keeps the day the API sent, read from a zone behind UTC' do
+        recording = recording_expiring_on(Date.new(2027, 1, 28))
 
-        expect(helper.recording_expiration(recordID: 'a', expirationDate: (time.to_f * 1000).to_i.to_s))
-          .to be_within(1.second).of(time)
+        Time.use_zone('Brasilia') do
+          expect(helper.recording_expiration_date(recording)).to eq(Date.new(2027, 1, 28))
+        end
+      end
+
+      it 'reads a timestamp in milliseconds too' do
+        date = Date.new(2027, 1, 28)
+        epoch_ms = (date.to_time(:utc).to_f * 1000).to_i
+
+        expect(helper.recording_expiration_date(recordID: 'a', expirationDate: epoch_ms.to_s)).to eq(date)
       end
     end
   end

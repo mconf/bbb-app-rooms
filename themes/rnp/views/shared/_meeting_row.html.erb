@@ -75,7 +75,8 @@
         <span class="<%= 'd-md-none' unless expired %>">
           <%= t("meetings.recording.#{expired ? 'expired_date' : 'exp_date'}") %>
         </span>
-        <%= format_date(recording[:expirationDate].to_i, :day_month_year, false) %>
+        <%# A day, not an instant: shown as it came, not moved into the reader's zone %>
+        <%= l(recording_expiration_date(recording), format: :day_month_year) %>
       </div>
     </td>
   <% else %>
