@@ -71,6 +71,84 @@ RSpec.describe ApplicationHelper, type: :helper do
     end
   end
 
+  describe 'the expiration of a recording' do
+    # The window the helper warns in, the same one the Portal uses
+    let(:warning) { 7.days }
+
+    # The API gives the expiration as a day: the epoch, in seconds, of its midnight UTC
+    def recording_expiring_on(date)
+      { recordID: 'abc-123', expirationDate: date.to_date.to_time(:utc).to_i.to_s }
+    end
+
+    describe '#recording_expired?' do
+      it 'is true once the day has passed' do
+        expect(helper.recording_expired?(recording_expiring_on(1.day.ago))).to be true
+      end
+
+      it 'is false on the day itself: the recording goes on the day after' do
+        expect(helper.recording_expired?(recording_expiring_on(Time.zone.today))).to be false
+      end
+
+      it 'is false while the day is ahead' do
+        expect(helper.recording_expired?(recording_expiring_on(1.day.from_now))).to be false
+      end
+
+      it 'is false without a date, which is what a server with no retention answers' do
+        expect(helper.recording_expired?(recordID: 'abc-123')).to be false
+        expect(helper.recording_expired?(recordID: 'abc-123', expirationDate: '')).to be false
+      end
+
+      it 'is false without a recording' do
+        expect(helper.recording_expired?(nil)).to be false
+      end
+    end
+
+    describe '#recording_expiring_soon?' do
+      it 'warns inside the window' do
+        expect(helper.recording_expiring_soon?(recording_expiring_on(1.day.from_now))).to be true
+      end
+
+      it 'warns on the last day of the window' do
+        expect(helper.recording_expiring_soon?(recording_expiring_on(warning.from_now))).to be true
+      end
+
+      it 'warns on the day of the expiration itself' do
+        expect(helper.recording_expiring_soon?(recording_expiring_on(Time.zone.today))).to be true
+      end
+
+      it 'says nothing while the day is further away' do
+        expect(helper.recording_expiring_soon?(recording_expiring_on(warning.from_now + 1.day))).to be false
+      end
+
+      it 'says nothing about a recording that already expired: it is no longer about to' do
+        expect(helper.recording_expiring_soon?(recording_expiring_on(1.day.ago))).to be false
+      end
+
+      it 'says nothing without a date' do
+        expect(helper.recording_expiring_soon?(recordID: 'abc-123')).to be false
+      end
+    end
+
+    describe '#recording_expiration_date' do
+      # The epoch the API sends is the midnight of the day in UTC, so reading it in a
+      # zone behind UTC used to land on the day before
+      it 'keeps the day the API sent, read from a zone behind UTC' do
+        recording = recording_expiring_on(Date.new(2027, 1, 28))
+
+        Time.use_zone('Brasilia') do
+          expect(helper.recording_expiration_date(recording)).to eq(Date.new(2027, 1, 28))
+        end
+      end
+
+      it 'reads a timestamp in milliseconds too' do
+        date = Date.new(2027, 1, 28)
+        epoch_ms = (date.to_time(:utc).to_f * 1000).to_i
+
+        expect(helper.recording_expiration_date(recordID: 'a', expirationDate: epoch_ms.to_s)).to eq(date)
+      end
+    end
+  end
+
   describe '#internal_meeting_date' do
     it 'reads the date from the timestamp the id ends with' do
       expect(helper.internal_meeting_date('abc123-1786727361386'))

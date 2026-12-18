@@ -169,6 +169,9 @@ en:
         video_section: "Video Details"
         video_title: "Video Title"
       exp_date: "Expiration Date: "
+      expired_date: "Expired on: "
+      expired_tip: "This recording has expired"
+      expiring_tip: "This recording is close to its expiration date."
       filesender:
         description: "With FileSender@RNP you can share the recording. Your recipients will be notified by email."
         emails: "Recipients"
@@ -187,6 +190,7 @@ en:
       publish: "Make recording visible"
       recently_uploaded: "Video uploaded to Eduplay"
       settings: "Settings"
+      unavailable_tip: "The recording of this meeting is not available or has been deleted."
       unpublished: "Not visible"
       unpublish: "Hide recording"
     search:

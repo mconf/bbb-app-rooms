@@ -168,6 +168,9 @@ pt:
         video_section: "Detalhes do Vídeo"
         video_title: "Título do Vídeo"
       exp_date: "Data de expiração: "
+      expired_date: "Expirada em: "
+      expired_tip: "Essa gravação expirou"
+      expiring_tip: "Esta gravação está próxima da data de expiração."
       filesender:
         description: "Com o FileSender@RNP você pode fazer o compartilhamento da gravação. Seus destinatários serão notificados por e-mail."
         emails: "E-mail dos Destinatários"
@@ -186,6 +189,7 @@ pt:
       publish: "Tornar gravação visível"
       recently_uploaded: "Vídeo carregado para o Eduplay"
       settings: "Configurações"
+      unavailable_tip: "A gravação dessa reunião não está disponível ou foi excluída."
       unpublished: "Não visível"
       unpublish: "Tornar gravação não visível"
     search:

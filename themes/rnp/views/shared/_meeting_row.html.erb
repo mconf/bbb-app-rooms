@@ -62,17 +62,21 @@
     </div>
   </td>
 
-  <%# Meeting expiration date %>
+  <%# Meeting expiration date. Also warns when it is close and when it has passed %>
   <% if recording.present? && recording[:expirationDate].present? %>
+    <% expired = recording_expired?(recording) %>
+    <% warning = expired || recording_expiring_soon?(recording) %>
     <td class="col-12 col-md-2">
-      <div class="me-auto me-md-0 meeting-expire <%= deleted_class %>">
-        <span class="d-md-none">
-          <%= icon_info_circle(class: 'color-error') %>
+      <div class="me-auto me-md-0 meeting-expire <%= warning ? 'expiring' : deleted_class %>">
+        <% if warning %>
+          <%= icon_info_circle(class: 'color-error',
+                title: t("meetings.recording.#{expired ? 'expired_tip' : 'expiring_tip'}")) %>
+        <% end %>
+        <span class="<%= 'd-md-none' unless expired %>">
+          <%= t("meetings.recording.#{expired ? 'expired_date' : 'exp_date'}") %>
         </span>
-        <span class="d-md-none">
-          <%= t("meetings.recording.exp_date") %>
-        </span>
-        <%= format_date(recording[:expirationDate].to_i, :day_month_year, false) %>
+        <%# A day, not an instant: shown as it came, not moved into the reader's zone %>
+        <%= l(recording_expiration_date(recording), format: :day_month_year) %>
       </div>
     </td>
   <% else %>
@@ -84,24 +88,30 @@
   <% if recording.present? && !hide_recordings_history?(room) %>
     <%# Recording visibility %>
     <td class="<%= recording[:published] ? 'col-2' : 'col-12' %> col-md-1">
-      <% if can_edit?(user, room) %>
-        <% unless recording[:state] == 'deleted' %>
-          <%# Unpublish recording %>
-          <% if recording[:published] %>
-            <%= link_to recording_unpublish_path(room, record_id: recording[:recordID]),
-            method: :post,
-            data: { confirm: t('meetings.recording.confirm.unpublish'), 'tracking-id': 'lti-unpublish-recording', 'institution-guid': "#{@institution_guid}" },
-            class: "d-inline-flex text-decoration-none rec-edit" do %>
-              <%= icon_visibility(title: t('meetings.recording.unpublish'), class: 'color-primary icon-rec-row') %>
-            <% end %>
-          <%# Publish recording %>
-          <% else %>
-            <%= link_to recording_publish_path(room, record_id: recording[:recordID]),
-            method: :post,
-            data: { confirm: t('meetings.recording.confirm.publish'), 'tracking-id': 'lti-publish-recording', 'institution-guid': "#{@institution_guid}" },
-            class: "d-inline-flex text-decoration-none rec-edit" do %>
-              <%= icon_visibility_off(title: t("meetings.recording.publish"), class: 'color-gray-04 icon-rec-row') %>
-            <% end %>
+      <% if recording[:state] == 'deleted' %>
+        <% if recording_expired?(recording) %>
+          <%= icon_rec_unavailable(title: t('meetings.recording.expired_tip'),
+                class: 'color-error icon-rec-row') %>
+        <% else %>
+          <%= icon_rec_unavailable(title: t('meetings.recording.unavailable_tip'),
+                class: 'color-gray-04 icon-rec-row') %>
+        <% end %>
+      <% elsif can_edit?(user, room) %>
+        <%# Unpublish recording %>
+        <% if recording[:published] %>
+          <%= link_to recording_unpublish_path(room, record_id: recording[:recordID]),
+          method: :post,
+          data: { confirm: t('meetings.recording.confirm.unpublish'), 'tracking-id': 'lti-unpublish-recording', 'institution-guid': "#{@institution_guid}" },
+          class: "d-inline-flex text-decoration-none rec-edit" do %>
+            <%= icon_visibility(title: t('meetings.recording.unpublish'), class: 'color-primary icon-rec-row') %>
+          <% end %>
+        <%# Publish recording %>
+        <% else %>
+          <%= link_to recording_publish_path(room, record_id: recording[:recordID]),
+          method: :post,
+          data: { confirm: t('meetings.recording.confirm.publish'), 'tracking-id': 'lti-publish-recording', 'institution-guid': "#{@institution_guid}" },
+          class: "d-inline-flex text-decoration-none rec-edit" do %>
+            <%= icon_visibility_off(title: t("meetings.recording.publish"), class: 'color-gray-04 icon-rec-row') %>
           <% end %>
         <% end %>
       <% end %>

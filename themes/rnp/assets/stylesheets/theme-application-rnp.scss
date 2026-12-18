@@ -270,6 +270,12 @@ body.theme-rnp {
 
     i {
       font-size: 16px;
+      line-height: 1;
+      align-self: center;
+    }
+
+    &.expiring {
+      color: var(--color-error);
     }
   }
 
