@@ -71,6 +71,66 @@ RSpec.describe ApplicationHelper, type: :helper do
     end
   end
 
+  describe 'the expiration of a recording' do
+    # The window the helper warns in, the same one the Portal uses
+    let(:warning) { 7.days }
+
+    # The API gives the expiration date in seconds, as the epoch of its midnight
+    def recording_expiring_at(time)
+      { recordID: 'abc-123', expirationDate: time.to_i.to_s }
+    end
+
+    describe '#recording_expired?' do
+      it 'is true once the date has passed' do
+        expect(helper.recording_expired?(recording_expiring_at(1.minute.ago))).to be true
+      end
+
+      it 'is false while the date is ahead' do
+        expect(helper.recording_expired?(recording_expiring_at(1.minute.from_now))).to be false
+      end
+
+      it 'is false without a date, which is what a server with no retention answers' do
+        expect(helper.recording_expired?(recordID: 'abc-123')).to be false
+        expect(helper.recording_expired?(recordID: 'abc-123', expirationDate: '')).to be false
+      end
+
+      it 'is false without a recording' do
+        expect(helper.recording_expired?(nil)).to be false
+      end
+    end
+
+    describe '#recording_expiring_soon?' do
+      it 'warns inside the window' do
+        expect(helper.recording_expiring_soon?(recording_expiring_at(1.day.from_now))).to be true
+      end
+
+      it 'warns at the edge of the window' do
+        expect(helper.recording_expiring_soon?(recording_expiring_at(warning.from_now - 1.minute))).to be true
+      end
+
+      it 'says nothing while the date is further away' do
+        expect(helper.recording_expiring_soon?(recording_expiring_at(warning.from_now + 1.day))).to be false
+      end
+
+      it 'says nothing about a recording that already expired: it is no longer about to' do
+        expect(helper.recording_expiring_soon?(recording_expiring_at(1.minute.ago))).to be false
+      end
+
+      it 'says nothing without a date' do
+        expect(helper.recording_expiring_soon?(recordID: 'abc-123')).to be false
+      end
+    end
+
+    describe '#recording_expiration' do
+      it 'reads a timestamp in milliseconds too' do
+        time = 1.day.from_now
+
+        expect(helper.recording_expiration(recordID: 'a', expirationDate: (time.to_f * 1000).to_i.to_s))
+          .to be_within(1.second).of(time)
+      end
+    end
+  end
+
   describe '#internal_meeting_date' do
     it 'reads the date from the timestamp the id ends with' do
       expect(helper.internal_meeting_date('abc123-1786727361386'))

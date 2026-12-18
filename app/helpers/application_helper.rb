@@ -194,6 +194,28 @@ module ApplicationHelper
     "recording_deleted_#{record_id}"
   end
 
+  # When the recording expires, as the API gave it. Nil while no retention policy
+  # applies to it, which is what the server answers with today
+  def recording_expiration(recording)
+    return nil if recording.blank?
+
+    timestamp_to_time(recording[:expirationDate])
+  end
+
+  def recording_expired?(recording)
+    expiration = recording_expiration(recording)
+
+    expiration.present? && expiration.past?
+  end
+
+  # Only while the recording is still there: one that already expired is not about to
+  def recording_expiring_soon?(recording)
+    expiration = recording_expiration(recording)
+
+    expiration.present? && !expiration.past? &&
+      expiration <= 7.days.from_now
+  end
+
   # The playback of a recording that can be downloaded as a file, when the API gave any
   def download_format(recording)
     recording[:playbacks].to_a.find { |p| p[:type] == 'video' || p[:type] == 'presentation_video' }
